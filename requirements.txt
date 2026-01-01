@@ -2,3 +2,4 @@ seisbench
 numpy
 torch
 pyyaml
+pytest

@@ -25,6 +25,8 @@ model:
   hidden_channels: 16
   num_layers: 2
   dropout: 0.0
+  dim_qk: 16
+  dim_v: 16
 
 optim:
   lr: 0.001

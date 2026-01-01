@@ -11,10 +11,19 @@ import torch.optim as optim
 import yaml
 
 from data.seisbench_datamodule import SeisBenchConfig, build_dataloader
+from models.blocks.linear_attn import LinearAttentionMemory
 
 
-class SimpleConvNet(nn.Module):
-    def __init__(self, in_channels: int, hidden_channels: int, num_layers: int, dropout: float):
+class ConvAttnNet(nn.Module):
+    def __init__(
+        self,
+        in_channels: int,
+        hidden_channels: int,
+        num_layers: int,
+        dropout: float,
+        dim_qk: int,
+        dim_v: int,
+    ):
         super().__init__()
         layers = []
         channels = in_channels
@@ -25,11 +34,15 @@ class SimpleConvNet(nn.Module):
                 layers.append(nn.Dropout(dropout))
             channels = hidden_channels
         self.encoder = nn.Sequential(*layers)
-        self.head = nn.Conv1d(channels, 2, kernel_size=1)
+        self.memory = LinearAttentionMemory(dim=hidden_channels, dim_qk=dim_qk, dim_v=dim_v)
+        self.head = nn.Linear(dim_v, 2)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.encoder(x)
-        return self.head(x)
+        x = x.transpose(1, 2)  # [B, T, D]
+        x = self.memory(x)
+        x = self.head(x)
+        return x.transpose(1, 2)
 
 
 def set_seed(seed: int) -> None:
@@ -76,11 +89,13 @@ def main() -> None:
     )
 
     model_cfg = cfg["model"]
-    model = SimpleConvNet(
+    model = ConvAttnNet(
         in_channels=model_cfg["in_channels"],
         hidden_channels=model_cfg["hidden_channels"],
         num_layers=model_cfg["num_layers"],
         dropout=model_cfg["dropout"],
+        dim_qk=model_cfg["dim_qk"],
+        dim_v=model_cfg["dim_v"],
     ).to(device)
 
     criterion = nn.BCEWithLogitsLoss()
