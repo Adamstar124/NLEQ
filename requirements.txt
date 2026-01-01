@@ -1,0 +1,4 @@
+seisbench
+numpy
+torch
+pyyaml
